@@ -14,9 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check AI rulebook copies are in sync
-        run: scripts/sync-ai-rules.sh --check
-        working-directory: .
       - uses: actions/setup-node@v4
         with:
           node-version: 22

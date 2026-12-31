@@ -1,24 +1,24 @@
-# 🟢 Escape The Matrix
+# Escape the Matrix
 
-A 3D first-person Matrix-themed escape room game built with React and Three.js.
+A first-person 3D escape game for the browser, on desktop and phones, built with React and Three.js.
 
-All code and documentation live in the app directory — see the
-[full README](matrix-escape/README.md) for gameplay, controls, development,
-testing, and deployment instructions.
+**[Play it](https://ronpicard.github.io/escape-the-matrix-game-web-app/)**
 
-## Quick Start
+![Neo's hands on a machine gun in a dark chamber, with agents around a caged Trinity](docs/chamber.jpg)
+
+The [full README](matrix-escape/README.md) covers the game, its controls and how to work on it.
+
+## Quick start
 
 ```bash
-cd matrix-escape && npm install && npm run dev
+cd matrix-escape && npm ci && npm run dev
 ```
 
-Then open `http://localhost:5173`.
+## Repository layout
 
-## Repository Layout
-
-- [matrix-escape/](matrix-escape/) — the game (Vite + React + Three.js)
-- [AGENTS.md](AGENTS.md) — guidance for AI coding agents
-- [LICENSE](LICENSE) — MIT
+- [matrix-escape/](matrix-escape/): the game
+- [AGENTS.md](AGENTS.md): guidance for coding agents
+- [LICENSE](LICENSE): MIT
 
 ## License
 

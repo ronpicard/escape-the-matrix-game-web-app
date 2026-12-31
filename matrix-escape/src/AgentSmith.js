@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { makeSpeechBubble } from "./canvasFx.js";
+import { litMat } from "./materials.js";
+import { bake } from "./bake.js";
 
 /** Movie-style Agent Smith: black suit, white shirt, black tie, earpiece, aviators. */
 class AgentSmith {
@@ -7,34 +8,26 @@ class AgentSmith {
     this.x = 7;
     this.z = 42.2;
     this.walkPhase = 0;
-    this.fadeMaterials = [];
+    this.dissolve = { value: 0 };
     this.group = new THREE.Group();
     this.group.visible = false;
     var g = this.group;
-    var reg = (function (self) {
-      return function (mat, base) {
-        mat.transparent = true;
-        mat.userData.baseOp = base != null ? base : mat.opacity;
-        self.fadeMaterials.push(mat);
-        return mat;
-      };
-    })(this);
 
-    var skin = reg(new THREE.MeshBasicMaterial({ color: 0xcab9a8, opacity: 0.98 }));
-    var suit = reg(new THREE.MeshBasicMaterial({ color: 0x0f0f0f, opacity: 0.98 }));
-    var suitDark = reg(new THREE.MeshBasicMaterial({ color: 0x050505, opacity: 0.99 }));
-    var shirt = reg(new THREE.MeshBasicMaterial({ color: 0xeaece8, opacity: 0.96 }));
-    var tieBlk = reg(new THREE.MeshBasicMaterial({ color: 0x080808, opacity: 0.99 }));
-    var lens = reg(new THREE.MeshBasicMaterial({ color: 0x020202, opacity: 0.98 }));
-    var frame = reg(new THREE.MeshBasicMaterial({ color: 0x050505, opacity: 0.98 }));
-    var silver = reg(new THREE.MeshBasicMaterial({ color: 0xc5ccd4, opacity: 0.95 }));
-    var leather = reg(new THREE.MeshBasicMaterial({ color: 0x1a1a1c, opacity: 0.96 }));
+    var skin = litMat({ color: 0xcab9a8 });
+    var suit = litMat({ color: 0x0f0f0f });
+    var suitDark = litMat({ color: 0x050505 });
+    var shirt = litMat({ color: 0xeaece8 });
+    var tieBlk = litMat({ color: 0x080808 });
+    var lens = litMat({ color: 0x020202 });
+    var frame = litMat({ color: 0x050505 });
+    var silver = litMat({ color: 0xc5ccd4 });
+    var leather = litMat({ color: 0x1a1a1c });
 
-    var head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), skin);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 16), skin);
     head.position.set(0, 1.73, 0);
     g.add(head);
     var hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.175, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.48),
+      new THREE.SphereGeometry(0.175, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.48),
       suitDark
     );
     hair.position.set(0, 1.8, -0.03);
@@ -65,7 +58,7 @@ class AgentSmith {
     templeR.position.set(0.19, 1.74, 0.08);
     g.add(templeR);
 
-    var earPlug = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.06, 8), silver);
+    var earPlug = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.06, 14), silver);
     earPlug.rotation.z = Math.PI / 2;
     earPlug.position.set(-0.2, 1.7, 0.02);
     g.add(earPlug);
@@ -106,20 +99,20 @@ class AgentSmith {
 
     this.leftArmPivot = new THREE.Group();
     this.leftArmPivot.position.set(-0.3, 1.38, 0);
-    var lau = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.28, 8), suit);
+    var lau = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.28, 14), suit);
     lau.position.set(0, -0.14, 0);
     this.leftArmPivot.add(lau);
-    var laf = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.28, 8), suit);
+    var laf = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.28, 14), suit);
     laf.position.set(-0.015, -0.44, 0.02);
     this.leftArmPivot.add(laf);
     g.add(this.leftArmPivot);
 
     this.rightArmPivot = new THREE.Group();
     this.rightArmPivot.position.set(0.3, 1.38, 0);
-    var rau = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.28, 8), suit);
+    var rau = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.28, 14), suit);
     rau.position.set(0, -0.14, 0);
     this.rightArmPivot.add(rau);
-    var raf = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.28, 8), suit);
+    var raf = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.28, 14), suit);
     raf.position.set(0.015, -0.44, 0.02);
     this.rightArmPivot.add(raf);
     this.gunGroup = new THREE.Group();
@@ -135,10 +128,10 @@ class AgentSmith {
 
     this.leftLegPivot = new THREE.Group();
     this.leftLegPivot.position.set(-0.13, 0.68, 0);
-    var ll1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.42, 8), suit);
+    var ll1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.42, 14), suit);
     ll1.position.set(0, -0.2, 0);
     this.leftLegPivot.add(ll1);
-    var ll2 = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.36, 8), suit);
+    var ll2 = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.36, 14), suit);
     ll2.position.set(0, -0.52, 0.02);
     this.leftLegPivot.add(ll2);
     var shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.2), leather);
@@ -148,10 +141,10 @@ class AgentSmith {
 
     this.rightLegPivot = new THREE.Group();
     this.rightLegPivot.position.set(0.13, 0.68, 0);
-    var rl1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.42, 8), suit);
+    var rl1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.42, 14), suit);
     rl1.position.set(0, -0.2, 0);
     this.rightLegPivot.add(rl1);
-    var rl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.36, 8), suit);
+    var rl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.36, 14), suit);
     rl2.position.set(0, -0.52, 0.02);
     this.rightLegPivot.add(rl2);
     var shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.2), leather);
@@ -159,25 +152,23 @@ class AgentSmith {
     this.rightLegPivot.add(shoeR);
     g.add(this.rightLegPivot);
 
-    this.bubble = makeSpeechBubble();
-    this.bubble.sprite.position.set(0, 2.55, 0);
-    this.bubble.sprite.scale.set(3.5, 1.2, 1);
-    g.add(this.bubble.sprite);
-
+    var fx = { rim: 0x4dff9a, rimAmt: 0.75, dissolve: this.dissolve };
+    [
+      g,
+      this.leftArmPivot,
+      this.rightArmPivot,
+      this.gunGroup,
+      this.leftLegPivot,
+      this.rightLegPivot
+    ].forEach(function (part) {
+      bake(part, fx);
+    });
     scene.add(this.group);
     this.syncGroup();
   }
 
   syncGroup() {
     this.group.position.set(this.x, 0, this.z);
-  }
-
-  applyFadeMultiplier(mult) {
-    for (var i = 0; i < this.fadeMaterials.length; i++) {
-      var m = this.fadeMaterials[i];
-      var b = m.userData.baseOp != null ? m.userData.baseOp : 0.95;
-      m.opacity = Math.max(0, b * mult);
-    }
   }
 }
 

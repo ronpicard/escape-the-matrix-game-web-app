@@ -9,6 +9,9 @@ var master = null;
 var noiseBuf = null;
 var enabled = true;
 var slowMoMusic = null;
+var volume = 0.8;
+var ambience = null;
+var BASE_GAIN = 0.34;
 
 /** Create/resume the context. Must be called from a user gesture. */
 function initAudio() {
@@ -18,8 +21,10 @@ function initAudio() {
     if (!ctx) {
       ctx = new AC();
       master = ctx.createGain();
-      master.gain.value = 0.25;
-      master.connect(ctx.destination);
+      master.gain.value = enabled ? BASE_GAIN * volume : 0;
+      var comp = ctx.createDynamicsCompressor();
+      master.connect(comp);
+      comp.connect(ctx.destination);
       var len = ctx.sampleRate * 0.5;
       noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
       var data = noiseBuf.getChannelData(0);
@@ -34,6 +39,16 @@ function initAudio() {
 function setAudioEnabled(on) {
   enabled = !!on;
   if (!on) stopSlowMoMusic();
+  applyVolume();
+}
+
+function setVolume(v) {
+  volume = Math.max(0, Math.min(1, v));
+  applyVolume();
+}
+
+function applyVolume() {
+  if (master) master.gain.setTargetAtTime(enabled ? BASE_GAIN * volume : 0, ctx.currentTime, 0.05);
 }
 
 /** Freeze/unfreeze all sound with the game's pause state. Suspending the
@@ -42,7 +57,7 @@ function setAudioPaused(paused) {
   if (!ctx) return;
   try {
     if (paused) ctx.suspend();
-    else if (enabled) ctx.resume();
+    else ctx.resume();
   } catch {
     /* ok */
   }
@@ -89,13 +104,15 @@ function thump(filterFreq, dur, peak, delay) {
 }
 
 function shoot() {
-  thump(3200, 0.09, 0.7);
-  blip("square", 900, 120, 0.08, 0.25);
+  thump(3600, 0.12, 0.8);
+  thump(500, 0.22, 0.6);
+  blip("square", 700, 70, 0.09, 0.28);
 }
 
 function machineGunShot() {
-  thump(2600, 0.06, 0.5);
-  blip("square", 700, 150, 0.05, 0.18);
+  thump(3000, 0.07, 0.55);
+  thump(420, 0.1, 0.4);
+  blip("square", 520 + Math.random() * 120, 90, 0.05, 0.18);
 }
 
 function pickup() {
@@ -121,6 +138,156 @@ function playerHit() {
 function agentDown() {
   blip("sawtooth", 420, 40, 0.35, 0.3);
   thump(900, 0.25, 0.4, 0.05);
+}
+
+/** Soft step; every other one is a touch lower. */
+var stepAlt = false;
+function footstep(sprint) {
+  stepAlt = !stepAlt;
+  thump(stepAlt ? 420 : 340, 0.09, sprint ? 0.2 : 0.12);
+  blip("sine", stepAlt ? 95 : 82, 50, 0.07, sprint ? 0.12 : 0.07);
+}
+
+/** An agent has noticed you. */
+function alertSting() {
+  blip("sawtooth", 180, 175, 0.4, 0.1);
+  blip("sawtooth", 271, 268, 0.4, 0.09);
+  blip("square", 1400, 900, 0.06, 0.05);
+}
+
+/** A display case giving way. */
+function glass() {
+  for (var i = 0; i < 9; i++) {
+    blip("triangle", 2200 + Math.random() * 3800, 1500, 0.12, 0.07, Math.random() * 0.28);
+  }
+  thump(6500, 0.35, 0.3);
+}
+
+/** Metal on a hard floor. */
+function clang() {
+  blip("triangle", 620, 590, 0.4, 0.16);
+  blip("square", 1487, 1440, 0.22, 0.05);
+  thump(2400, 0.12, 0.3);
+}
+
+/** An arm coming round. */
+function swing() {
+  thump(900, 0.16, 0.22);
+  blip("sine", 240, 110, 0.14, 0.08);
+}
+
+function enemyShot() {
+  thump(1800, 0.14, 0.4);
+  blip("square", 420, 90, 0.1, 0.12);
+}
+
+function impact() {
+  thump(5200, 0.05, 0.18);
+  blip("triangle", 1900 + Math.random() * 900, 600, 0.05, 0.05);
+}
+
+function hitConfirm() {
+  blip("square", 1150, 820, 0.045, 0.1);
+}
+
+function dryClick() {
+  blip("square", 260, 180, 0.03, 0.06);
+}
+
+function heartbeat() {
+  blip("sine", 62, 38, 0.13, 0.5);
+  blip("sine", 56, 34, 0.15, 0.4, 0.2);
+}
+
+function uiTick() {
+  blip("square", 880, 1320, 0.05, 0.08);
+}
+
+function slowMoEnter() {
+  blip("sine", 520, 52, 0.8, 0.4);
+  thump(700, 0.7, 0.3);
+}
+
+/**
+ * Room tone: a low drone with a slow filter sweep. `setTension` brings in a
+ * pulse during fights; both run until the game stops them.
+ */
+function startAmbience() {
+  if (!ctx || ambience) return;
+  try {
+    var t = ctx.currentTime;
+    var out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(0.5, t + 3);
+    var lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 260;
+    lp.Q.value = 3;
+    out.connect(master);
+    lp.connect(out);
+    var nodes = [];
+    [36.71, 55.0, 73.6, 110.3].forEach(function (f, i) {
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = i < 2 ? "sawtooth" : "triangle";
+      o.frequency.value = f;
+      o.detune.value = i * 4 - 6;
+      g.gain.value = [0.16, 0.1, 0.09, 0.05][i];
+      o.connect(g);
+      g.connect(lp);
+      o.start();
+      nodes.push(o);
+    });
+    var lfo = ctx.createOscillator();
+    var lg = ctx.createGain();
+    lfo.frequency.value = 0.07;
+    lg.gain.value = 130;
+    lfo.connect(lg);
+    lg.connect(lp.frequency);
+    lfo.start();
+    nodes.push(lfo);
+    ambience = { out: out, nodes: nodes, tension: 0, next: 0, step: 0 };
+  } catch {
+    ambience = null;
+  }
+}
+
+/** Call every frame; schedules the fight pulse a little ahead of time. */
+function updateAmbience(tension) {
+  if (!ambience || !ready()) return;
+  ambience.tension += (tension - ambience.tension) * 0.03;
+  var now = ctx.currentTime;
+  if (ambience.next < now) ambience.next = now + 0.05;
+  while (ambience.next < now + 0.12) {
+    var k = ambience.tension;
+    var d = ambience.next - now;
+    if (k > 0.08 && !slowMoMusic) {
+      var n = ambience.step % 16;
+      var bass = [
+        36.71, 0, 36.71, 73.42, 0, 36.71, 43.65, 0, 36.71, 0, 36.71, 73.42, 0, 55, 43.65, 41.2
+      ][n];
+      if (bass) blip("sawtooth", bass * 2, bass * 1.98, 0.13, 0.13 * k, d);
+      if (n % 4 === 0) blip("sine", 120, 40, 0.12, 0.34 * k, d);
+      if (n % 2 === 1) thump(7000, 0.03, 0.05 * k, d);
+      if (n === 4 || n === 12) thump(2400, 0.1, 0.13 * k, d);
+    }
+    ambience.step++;
+    ambience.next += 0.118;
+  }
+}
+
+function stopAmbience() {
+  if (!ambience) return;
+  var a = ambience;
+  ambience = null;
+  try {
+    a.out.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.3);
+    a.nodes.forEach(function (n) {
+      n.stop(ctx.currentTime + 1.5);
+    });
+  } catch {
+    /* already stopped */
+  }
 }
 
 /**
@@ -220,6 +387,22 @@ function caughtSting() {
 export {
   initAudio,
   setAudioEnabled,
+  setVolume,
+  footstep,
+  alertSting,
+  glass,
+  clang,
+  swing,
+  enemyShot,
+  impact,
+  hitConfirm,
+  dryClick,
+  heartbeat,
+  uiTick,
+  slowMoEnter,
+  startAmbience,
+  updateAmbience,
+  stopAmbience,
   setAudioPaused,
   shoot,
   machineGunShot,

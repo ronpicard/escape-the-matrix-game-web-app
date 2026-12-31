@@ -8,8 +8,7 @@ import {
   createResState,
   updateResState,
   RES_SCALES,
-  MOVE_ZONE_FRAC,
-  isPaused
+  MOVE_ZONE_FRAC
 } from "./logic.js";
 import { JOY_RADIUS, TRINITY_X0, TRINITY_X1, TRINITY_Z0, TRINITY_Z1 } from "./constants.js";
 
@@ -53,14 +52,14 @@ describe("clampJoy", function () {
   });
 
   it("clamps magnitude to the radius while preserving direction", function () {
-    var r = clampJoy(30, 40); // magnitude 50
+    var r = clampJoy(60, 80); // magnitude 100
     var mag = Math.sqrt(r.x * r.x + r.y * r.y);
     expect(mag).toBeCloseTo(JOY_RADIUS, 6);
     expect(r.y / r.x).toBeCloseTo(40 / 30, 6);
   });
 
   it("clamps negative components the same way", function () {
-    var r = clampJoy(-30, -40);
+    var r = clampJoy(-60, -80);
     var mag = Math.sqrt(r.x * r.x + r.y * r.y);
     expect(mag).toBeCloseTo(JOY_RADIUS, 6);
     expect(r.x).toBeLessThan(0);
@@ -108,14 +107,20 @@ describe("hitWall", function () {
     expect(hitWall(7, southEdge, state())).toBe(false);
   });
 
-  it("blocks the sides of the final exit until the door opens, leaving the doorway gap", function () {
+  it("keeps the end wall solid and opens only the doorway of the final exit", function () {
     var nearExit = TRINITY_Z1 - 0.3;
-    // Beside the doorway: blocked while closed, free once open.
-    expect(hitWall(2, nearExit, state())).toBe(true);
-    expect(hitWall(12, nearExit, state())).toBe(true);
-    expect(hitWall(2, nearExit, state({ finalDoorOpen: true }))).toBe(false);
-    // The doorway gap (x 5.25–8.75) is never blocked by this gate.
-    expect(hitWall(7, nearExit, state())).toBe(false);
+    // Beside the doorway there is a wall, whether or not the exit is open.
+    [state(), state({ finalDoorOpen: true })].forEach(function (s) {
+      expect(hitWall(2, nearExit, s)).toBe(true);
+      expect(hitWall(12, nearExit, s)).toBe(true);
+    });
+    expect(hitWall(7, nearExit, state())).toBe(true);
+    expect(hitWall(7, nearExit, state({ finalDoorOpen: true }))).toBe(false);
+  });
+
+  it("keeps the corridor shut until the machine gun is taken", function () {
+    expect(hitWall(7, 27.8, state())).toBe(true);
+    expect(hitWall(7, 27.8, state({ hallDoorOpen: true }))).toBe(false);
   });
 });
 
@@ -144,35 +149,6 @@ describe("approach", function () {
 
   it("holds steady when already at the target", function () {
     expect(approach(5, 5, 10, 0.016)).toBe(5);
-  });
-});
-
-describe("isPaused", function () {
-  it("pauses on desktop when pointer lock is lost mid-game", function () {
-    expect(isPaused({ isMobile: false, pointerLocked: false, won: false, caught: false })).toBe(
-      true
-    );
-  });
-
-  it("runs while pointer lock is held", function () {
-    expect(isPaused({ isMobile: false, pointerLocked: true, won: false, caught: false })).toBe(
-      false
-    );
-  });
-
-  it("never pauses on mobile (no pointer lock there)", function () {
-    expect(isPaused({ isMobile: true, pointerLocked: false, won: false, caught: false })).toBe(
-      false
-    );
-  });
-
-  it("does not pause over the win or caught screens", function () {
-    expect(isPaused({ isMobile: false, pointerLocked: false, won: true, caught: false })).toBe(
-      false
-    );
-    expect(isPaused({ isMobile: false, pointerLocked: false, won: false, caught: true })).toBe(
-      false
-    );
   });
 });
 

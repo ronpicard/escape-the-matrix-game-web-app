@@ -4,6 +4,7 @@
   "private": true,
   "homepage": ".",
   "dependencies": {
+    "@fontsource/chakra-petch": "^6.0.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "three": "^0.185.1"

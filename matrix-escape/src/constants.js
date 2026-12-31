@@ -1,10 +1,13 @@
 var ROOM_H = 7;
+/** Height of doorways; solid wall sits above. */
+var DOOR_H = 3.4;
 var ROOM_SIZE = 14;
 var MOVE_SPEED = 3.5;
 var SPRINT_MULT = 1.6;
-var MOUSE_SENS = 0.009;
-var LOOK_RATE = 4.5;
-var JOY_RADIUS = 22;
+/** Radians per pixel at sensitivity 1. */
+var MOUSE_SENS = 0.0024;
+var TOUCH_LOOK_SENS = 0.0062;
+var JOY_RADIUS = 52;
 var CHARS =
   "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789ABCDEFZ";
 
@@ -56,7 +59,12 @@ var MG_FIRE_INTERVAL = 0.082;
 var AGENT_HP = 3;
 
 var PLAYER_HP_MAX = 100;
-var PLAYER_BULLET_DAMAGE = 36;
+var PLAYER_BULLET_DAMAGE = 18;
+/** Unarmed agents grab: a short wind-up you can step out of, then a heavy hit. */
+var AGENT_STRIKE_DAMAGE = 40;
+var AGENT_STRIKE_WINDUP = 0.42;
+var AGENT_ALERT_TIME = 0.65;
+var AGENT_BULLET_SPEED = 8.5;
 /** Smith brawl: 5 hits × 20 = 100 — die on the 5th punch from full HP. */
 var PLAYER_SMITH_PUNCH_DAMAGE = 20;
 var PLAYER_HP_REGEN_PER_SEC = 15;
@@ -107,32 +115,33 @@ var KEY_DEFS = [
 
 var FURNITURE = [
   // Hub - central console, server racks
-  { x: 7, z: 7, w: 2.5, d: 1.2, h: 1 },
-  { x: 3, z: 3, w: 1, d: 0.5, h: 2.5 },
-  { x: 11, z: 11, w: 1, d: 0.5, h: 2.5 },
+  { x: 7, z: 7, w: 2.5, d: 1.2, h: 1, kind: "console" },
+  { x: 3, z: 3, w: 1, d: 0.5, h: 2.5, kind: "rack" },
+  { x: 11, z: 11, w: 1, d: 0.5, h: 2.5, kind: "rack" },
   // Office - desks with monitors on top
-  { x: 19, z: 3, w: 3, d: 1.5, h: 0.8 },
-  { x: 19, z: 11, w: 3, d: 1.5, h: 0.8 },
-  { x: 17, z: 3, w: 0.05, d: 0.05, h: 0.55, yo: 0.5 },
-  { x: 17, z: 11, w: 0.05, d: 0.05, h: 0.55, yo: 0.5 },
-  { x: 19, z: 3, w: 0.7, d: 0.15, h: 0.55, yo: 0.8 },
-  { x: 19, z: 11, w: 0.7, d: 0.15, h: 0.55, yo: 0.8 },
-  { x: 26, z: 7, w: 0.5, d: 3, h: 2 },
+  { x: 19, z: 3, w: 3, d: 1.5, h: 0.8, kind: "desk" },
+  { x: 19, z: 11, w: 3, d: 1.5, h: 0.8, kind: "desk" },
+  { x: 19, z: 3, w: 0.7, d: 0.15, h: 0.55, yo: 0.8, kind: "monitor" },
+  { x: 19, z: 11, w: 0.7, d: 0.15, h: 0.55, yo: 0.8, kind: "monitor" },
+  { x: 26, z: 7, w: 0.5, d: 3, h: 2, kind: "sideboard" },
   // Server Room - server racks, desk with monitor
-  { x: 3, z: -4, w: 1, d: 3, h: 3 },
-  { x: 7, z: -4, w: 1, d: 3, h: 3 },
-  { x: 11, z: -4, w: 1, d: 3, h: 3 },
-  { x: 7, z: -11, w: 2, d: 1, h: 0.8 },
-  { x: 7, z: -11, w: 0.7, d: 0.15, h: 0.5, yo: 0.8 },
+  { x: 3, z: -4, w: 1, d: 3, h: 3, kind: "rack" },
+  { x: 7, z: -4, w: 1, d: 3, h: 3, kind: "rack" },
+  { x: 11, z: -4, w: 1, d: 3, h: 3, kind: "rack" },
+  { x: 7, z: -11, w: 2, d: 1, h: 0.8, kind: "desk" },
+  { x: 7, z: -11, w: 0.7, d: 0.15, h: 0.5, yo: 0.8, kind: "monitor" },
   // Archive - filing cabinets, shelves
-  { x: -3, z: 3, w: 0.8, d: 0.5, h: 1.8 },
-  { x: -3, z: 5, w: 0.8, d: 0.5, h: 1.8 },
-  { x: -3, z: 7, w: 0.8, d: 0.5, h: 1.8 },
-  { x: -3, z: 9, w: 0.8, d: 0.5, h: 1.8 },
-  { x: -10, z: 7, w: 0.5, d: 4, h: 2.2 },
-  { x: -10, z: 3, w: 0.5, d: 2, h: 2.2 },
-  // Exit - terminal
-  { x: 7, z: 21, w: 1.5, d: 1, h: 1.2 }
+  { x: -3, z: 3, w: 0.8, d: 0.5, h: 1.8, kind: "cabinet" },
+  { x: -3, z: 5, w: 0.8, d: 0.5, h: 1.8, kind: "cabinet" },
+  { x: -3, z: 7, w: 0.8, d: 0.5, h: 1.8, kind: "cabinet" },
+  { x: -3, z: 9, w: 0.8, d: 0.5, h: 1.8, kind: "cabinet" },
+  { x: -10, z: 7, w: 0.5, d: 4, h: 2.2, kind: "shelf" },
+  { x: -10, z: 3, w: 0.5, d: 2, h: 2.2, kind: "shelf" },
+  // Exit Hall - low walls to take cover behind (the armory case stands at the center)
+  { x: 3.3, z: 16.9, w: 2, d: 0.5, h: 1.5, kind: "cover" },
+  { x: 10.7, z: 16.9, w: 2, d: 0.5, h: 1.5, kind: "cover" },
+  { x: 3.3, z: 21.6, w: 2, d: 0.5, h: 1.5, kind: "cover" },
+  { x: 10.7, z: 21.6, w: 2, d: 0.5, h: 1.5, kind: "cover" }
 ];
 
 var CHAIRS = [
@@ -315,11 +324,12 @@ var SMITH_DEFEAT_QUIP =
 
 export {
   ROOM_H,
+  DOOR_H,
   ROOM_SIZE,
   MOVE_SPEED,
   SPRINT_MULT,
   MOUSE_SENS,
-  LOOK_RATE,
+  TOUCH_LOOK_SENS,
   JOY_RADIUS,
   CHARS,
   COLOR_MAP,
@@ -353,6 +363,10 @@ export {
   AGENT_HP,
   PLAYER_HP_MAX,
   PLAYER_BULLET_DAMAGE,
+  AGENT_STRIKE_DAMAGE,
+  AGENT_STRIKE_WINDUP,
+  AGENT_ALERT_TIME,
+  AGENT_BULLET_SPEED,
   PLAYER_SMITH_PUNCH_DAMAGE,
   PLAYER_HP_REGEN_PER_SEC,
   PLAYER_HP_REGEN_DELAY,
